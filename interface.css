@@ -30,3 +30,13 @@ input,select,textarea{min-height:44px;font-size:1rem;line-height:1.45}textarea{f
 
 @media(max-width:700px){.homegrid .routebody{min-height:68px;display:flex;justify-content:space-between;align-items:center;gap:5px;padding:9px 12px}.homegrid .routebox{min-height:68px}.homegrid .routebox>.mapart{width:46%;opacity:.45}.homegrid .routebody p{display:none}.homegrid .routebody .routebtn{width:auto;margin:0;background:#eff7ec}.welcome button.iconbtn{width:44px;min-width:44px}}
 .headin .brand,.compose .quickactions .primary{min-height:44px}
+.home-campus-map{position:relative;height:108px;overflow:hidden;background:#edf2e6}
+.home-campus-map .campusdiagram{height:100%;width:100%}
+.routebox{isolation:isolate}
+#routePreview,.routeplanner .campusdiagram{background:#edf2e6;border-radius:12px}
+#routePreview .campusdiagram{max-height:34vh;min-height:175px}
+.routeplanner .campusdiagram{max-height:390px}
+.walksummary{margin:0;padding:6px 12px 9px;font-weight:650;color:#174b40;text-align:center}
+.mapsource{font-size:.8rem;line-height:1.5;color:#50645a;margin:5px 0}
+.mapsource a{color:#146251;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:700px){.routeplanner .campusdiagram{max-height:320px}.home-campus-map{height:76px}}

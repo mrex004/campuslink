@@ -1,9 +1,10 @@
+import {survey} from './campus-survey.js';
 import {protectText} from './assistant.js';
 export const categories = [
   ['parcel','快递代取','box'], ['meal','食堂代买','bowl'], ['delivery','物品代送','bag'],
   ['print','资料打印','printer'], ['other','其他互助','hands']
 ];
-export const places=['菜鸟驿站','中心校区图书馆','学生宿舍18号楼','欣园餐厅','知新楼','学生宿舍6号楼','校园打印店','东门','体育馆','理综楼'];
+export const places=survey.places.map(p=>p.name);
 export const people=[
   {id:'lin',name:'林小满',college:'新闻传播学院',color:'#f1d5ad',hair:0},
   {id:'chen',name:'陈一舟',college:'计算机科学与技术学院',color:'#c5dfd5',hair:1},
@@ -17,25 +18,25 @@ export const user=id=>people.find(x=>x.id===id);
 export const cat=id=>categories.find(x=>x[0]===id);
 const H=3600000, D=H*24;
 const templates=[
- ['parcel','帮取一个小件快递',0,2,500,'一件装有笔记本的轻便包裹。到驿站后请更新进度，在宿舍楼下当面交接。'],
- ['meal','欣园餐厅顺带一份午餐',3,4,600,'想带一份番茄炒蛋套餐，少辣。餐费已模拟预付，只需取餐送达。'],
- ['print','帮忙打印两份课程讲义',6,1,450,'两份课前讲义，A4 黑白双面。文件已在打印店备好，取件后送到图书馆门口。'],
- ['delivery','把遗落的水杯带到知新楼',1,4,300,'蓝色保温杯已交给同学保管，请从图书馆门口取走，到知新楼大厅交接。'],
- ['other','一起把活动海报带到体育馆',4,8,0,'社团准备了两卷海报，想找一位顺路的同学帮忙，一起在体育馆入口集合。'],
- ['parcel','驿站代取一箱教材',0,5,800,'一箱约三公斤的教材，建议带帆布袋，送到宿舍楼下即可。'],
- ['meal','食堂带一杯热豆浆',3,2,250,'在欣园餐厅窗口取一杯无糖热豆浆，请在楼下交接。'],
- ['delivery','帮社团送一袋羽毛球',2,8,400,'球袋放在楼下服务台，到体育馆前台交给值班同学。'],
- ['print','帮取装订好的实验报告',6,9,500,'已完成打印、装订和模拟付款，取三本实验报告送到理综楼。'],
- ['other','借一把雨伞走到东门',1,7,0,'想借一把备用折叠伞，走到东门交给在那里等候的同学。'],
- ['parcel','顺路捎一下绘画材料',0,2,650,'小纸箱内有画笔和彩纸，请轻拿轻放。'],
- ['meal','带两份食堂早餐',3,5,400,'取两份打包好的早餐，在宿舍楼下的长椅旁碰面。']
+ ['parcel','北门交接一个小件快递','北门','学生宿舍6号楼',500,'同学已将模拟包裹带到北门，取到后请送至6号宿舍楼外。'],
+ ['meal','齐园餐厅顺带一份午餐','齐园餐厅','知新楼',600,'带一份番茄炒蛋套餐，少辣。到知新楼A座外碰面。'],
+ ['print','帮取两份课程讲义','邵逸夫科学馆','中心校区图书馆',450,'同学在科学馆外等候，取走印好的讲义后送到图书馆。'],
+ ['delivery','把遗落的水杯带到知新楼','中心校区图书馆','知新楼',300,'从图书馆门口取走蓝色保温杯，到知新楼A座外碰面。'],
+ ['other','一起把活动海报带到体育场','知新楼','中心校区体育场',0,'请帮忙携带两卷海报，到田径场西南侧碰面。'],
+ ['parcel','南门代取一箱教材','南门','知新楼',800,'同学在南门交接教材，送到知新楼A座外即可。'],
+ ['meal','食堂带一杯热豆浆','齐园餐厅','学生宿舍6号楼',250,'在齐园餐厅取一杯无糖热豆浆，请在楼外碰面。'],
+ ['delivery','帮社团送一袋羽毛球','学生宿舍6号楼','中心校区体育场',400,'球袋放在楼下，请交给田径场边的同学。'],
+ ['print','帮取装订好的实验报告','中心校区图书馆','理综楼',500,'同学在图书馆门口等候，取三本实验报告送到理综楼。'],
+ ['other','借一把雨伞走到西门','中心校区图书馆','西门',0,'想借一把折叠伞，走到西门交给等候的同学。'],
+ ['parcel','顺路捎一下绘画材料','北门','知新楼',650,'同学在北门等候，小纸箱内有画笔和彩纸。'],
+ ['meal','带两份食堂早餐','齐园餐厅','学人大厦',400,'取两份打包好的早餐，在学人大厦外碰面。']
 ];
 function event(by,text,at){return {by,text,at};}
 function seedTask(i,now){
  const [category,title,a,b,fee,description]=templates[i];
  const owner=people[[2,3,1,4,0][i%5]].id;
  const created=now-(i+1)*330000;
- return {id:'sample-'+i,category,title,from:places[a],to:places[b],fee,description,owner,runner:null,state:'open',created,deadline:now+H*[1,2,4,3,6,5,8,10,9,4,7,6][i],events:[event(owner,'发布任务',created)],reviews:[],seed:true};
+ return {id:'sample-'+i,category,title,from:a,to:b,fee,description,owner,runner:null,state:'open',created,deadline:now+H*[1,2,4,3,6,5,8,10,9,4,7,6][i],events:[event(owner,'发布任务',created)],reviews:[],seed:true};
 }
 function initial(now){
  const tasks=templates.map((_,i)=>seedTask(i,now));
@@ -58,6 +59,16 @@ export async function change(fn){
 }
 export function renew(d){
  const now=Date.now();
+ if(!places.includes(d.location))d.location='北门';
+ if(!d.campusMapVersion){
+  // Refresh only untouched sample listings. Keep real demo orders and their original addresses.
+  for(const t of d.tasks){
+   if(!t.seed||t.state!=='open'||!/^sample-\d+$/.test(t.id))continue;
+   const template=templates[Number(t.id.slice(7))];
+   if(template){const [,title,from,to,,description]=template;Object.assign(t,{title,from,to,description});}
+  }
+  d.campusMapVersion=1;
+ }
  if(!d.certified){const joined=Math.min(now,...d.tasks.map(t=>t.created))-1;d.certified=Object.fromEntries(people.filter(u=>u.id!=='gu').map(u=>[u.id,joined]));}
  for(const t of d.tasks){if(t.seed&&t.state==='open'&&t.deadline<=now){
  const fresh=seedTask(Number(t.id.split('-')[1]),now);Object.assign(t,fresh);

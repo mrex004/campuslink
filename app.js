@@ -1,6 +1,6 @@
 import {categories,places,people,status,user,cat,read,change,renew,stats,level,publish,act,KEY,certify,FREE_POINTS} from './model.js';
-import {icon,avatar,logo,routeMap} from './art.js';
-import {recommend,diagram} from './campus.js';
+import {icon,avatar,logo} from './art.js';
+import {recommend,diagram,mapCaption,formatDistance} from './campus.js';
 import {parseRequest} from './assistant.js';
 import {routeResults,plannerBadge,privacyPanel,actionForm} from './features.js';
 import {welcomeStrip,guideContent,flowView,creditView,quickForm} from './experience.js';
@@ -68,7 +68,7 @@ function home(){
  const list=homeTab==='near'?available.filter(t=>t.from===d.location):available.slice().sort((a,b)=>popularity(b)-popularity(a)||b.created-a.created);
  return `<section class="hero"><div class="herotext"><span class="herotag">${icon('pin',15)} 山东大学 · 中心校区</span><h1>顺路搭把手，<br><em>校园更自由。</em></h1><p class="herodesc">当前有 ${available.length} 个待接任务，其中 ${available.filter(t=>!t.fee).length} 个为免费互助。</p><div class="heroactions"><a href="#publish" class="primary">${icon('plus',17)} 发布任务</a><a href="#market" class="secondary">${icon('compass',17)} 去接单</a></div></div></section>${showWelcome&&firstPage==='home'?welcomeStrip():''}
  <div class="homegrid"><div class="homeleft"><section class="panel categorypanel"><div class="secthead">${tagline('grid','任务分类')}</div>${categoryTiles()}</section><section class="feed"><div class="secthead">${tagline('flame','校园任务')}<a href="#market" class="textbtn">查看全部 ${icon('chev',13)}</a></div><div class="feedfilters">${btn('hot','热门任务',homeTab==='hot'?'tab on':'tab')}${btn('near',icon('pin',14)+'附近任务',homeTab==='near'?'tab on':'tab')}${homeTab==='near'?btn('campus',esc(d.location)+icon('down',12),'textbtn'):''}</div><div class="cards">${list.slice(0,6).map(taskCard).join('')||empty('这个取件点暂时没有待接任务。',btn('campus','更换附近位置'))}</div></section></div>
- <aside>${profileMini()}<section class="routebox">${routeMap}<div class="routebody"><div class="secthead">${tagline('route','顺路互助')}</div><p>看看沿途有哪些同学需要帮忙。</p>${btn('route',icon('route',16)+' 匹配我的路线','routebtn')}</div></section><div class="demonote">${icon('info',16)}<div><b>校园演示站</b><p>虚构用户与任务，支持双角色体验。</p></div></div></aside></div>`;
+ <aside>${profileMini()}<section class="routebox"><div class="home-campus-map">${diagram(recommend([],'北门','知新楼',d.role),null,true)}</div><div class="routebody"><div class="secthead">${tagline('route','顺路互助')}</div><p>看看沿途有哪些同学需要帮忙。</p>${btn('route',icon('route',16)+' 匹配我的路线','routebtn')}</div></section><div class="demonote">${icon('info',16)}<div><b>校园演示站</b><p>虚构用户与任务，支持双角色体验。</p></div></div></aside></div>`;
 }
 function marketList(){
  const q=market.q.trim().toLocaleLowerCase();
@@ -87,7 +87,7 @@ function profile(){
  return `${title('个人中心','查看你的校园身份、互助记录与信用变化。')}<section class="panel profilehead">${avatar(u,65)}<div><h2>${u.name}</h2><p>${u.college} · 山东大学中心校区</p><span class="verified">${icon('shield',14)}${d.certified[u.id]?'校园认证 · 模拟':btn('certify','完成模拟认证（+10 分）','textbtn')}</span></div>${btn('roles',icon('swap',16)+'切换演示角色','secondary')}</section>${creditView(s)}<div class="statgrid">${[['累计互助',s.count+' 次'],['准时率',s.onTime===null?'暂无':s.onTime+'%'],['好评率',s.positive===null?'暂无':s.positive+'%'],['模拟累计收益','¥ '+money(s.balance)],['互助积分',s.points+' 分']].map(([k,v])=>`<div class="panel"><span>${k}</span><b>${v}</b></div>`).join('')}</div><details class="panel pointbook"><summary>互助积分明细 · ${s.points} 分</summary><p class="muted">每完成一次免费任务，接单者获得 ${FREE_POINTS} 分。</p>${s.pointLogs.map(p=>`<div class="record"><span>${esc(p.title)} · ${date(p.at)}</span><strong>+${p.n}</strong></div>`).join('')||'<p class="muted">完成第一单免费互助后，记录会出现在这里。</p>'}</details><div class="twocol equal"><section class="panel"><h2>信用分变化记录</h2><p class="muted">初始 60 分，上限 100。模拟认证 +10，接单者按时交付 +2，收到五星 +1，经双方确认无故取消 −5。</p><div class="scrolllist">${s.logs.map(r=>`<div class="record"><div><b>${r.label}</b><p>${esc(r.title)} · ${date(r.at)}</p></div><strong>${r.n>0?'+':''}${r.n} <small>· ${r.balance} 分</small></strong></div>`).join('')||empty('暂无信用变动')}</div></section><section class="panel"><h2>个人任务历史</h2><div class="scrolllist">${list.map(t=>`<button class="record" data-a="task" data-id="${t.id}"><div><b>${esc(t.title)}</b><p>${t.owner===u.id?'我发布的':'我接取的'} · ${date(t.created)}</p></div>${pill(status[t.state])}</button>`).join('')||empty('还没有互助记录。','<a class="secondary" href="#market">发现校园任务</a>')}</div></section></div>`;
 }
 function render(){shell();const pages={home,market:marketPage,publish:publishPage,orders,profile};$('#main').innerHTML=(showWelcome&&firstPage===page()&&page()!=='home'?welcomeStrip():'')+(pages[page()]||home)();if(page()==='publish')restoreDraft();}
-function onRoute(){if(!d)return;close();if(page()==='market'){market={category:params().get('category')||'all',q:'',sort:params().get('from')?'fit':'new',from:params().get('from')||'',to:params().get('to')||''};}if(page()==='publish'){pCat='parcel';free=false;}render();window.scrollTo(0,0);}
+function onRoute(){if(!d)return;close();if(page()==='market'){market={category:params().get('category')||'all',q:'',sort:params().get('from')?'fit':'new',from:params().get('from')||'',to:params().get('to')||''};}if((market.from||market.to)&&(!places.includes(market.from)||!places.includes(market.to)||market.from===market.to)){market.from='';market.to='';market.sort='new';toast('旧路线已更新，请重新选择校内地点。');}if(page()==='publish'){pCat='parcel';free=false;}render();window.scrollTo(0,0);}
 
 function dialog(kind,heading,body,wide=false){
  modal=kind;const el=$('#dialog');el.className=wide?'wide':'';el.innerHTML=`<div class="dialoghead"><h2 id="dialogtitle">${heading}</h2>${btn('close',icon('x',20),'iconbtn','aria-label="关闭"')}</div><div id="dialogNotice" role="status" aria-live="polite"></div><div class="dialogbody">${body}</div>`;
@@ -97,9 +97,13 @@ function showRoles(){
  dialog('roles','切换演示角色',`<p class="muted">选择一位虚构同学，以对方身份发布或接取任务。</p><div class="rolelist">${people.map(u=>`<button data-a="role" data-id="${u.id}" class="roleitem ${u.id===d.role?'current':''}">${avatar(u,42)}<span><b>${u.name}</b><small>${u.college}</small></span>${u.id===d.role?pill('当前角色'):''}</button>`).join('')}</div>`);
 }
 function showCampus(){dialog('campus','校园与附近位置',`<form id="campusForm" class="stackform"><label>演示校区<select><option>山东大学 · 中心校区</option></select></label><label>我附近的取件点<select name="location">${options(places,d.location)}</select></label><p class="muted">首页的附近任务按这个模拟位置筛选。</p><button class="primary">保存位置</button></form>`);}
+function routePreview(from,to){
+ const plan=recommend([],from,to,d.role);
+ return diagram(plan)+'<p class="walksummary">'+(plan?'直接步行约 '+formatDistance(plan.metres)+' · '+plan.direct+' 分钟':'请选择不同的起点和终点')+'</p>';
+}
 function showRoute(){
- const from=market.from||d.location,to=market.to||(from===places[2]?places[4]:places[2]);
- dialog('route','匹配顺路任务',`<form id="routeForm" class="stackform"><div id="routePreview">${diagram(recommend([],from,to,d.role))}</div><div class="formpair"><label>我从哪里出发<select name="from">${options(places,from)}</select></label><label>要去哪里<select name="to">${options(places,to)}</select></label></div><p class="muted">推荐同向任务，绕路最多 8 分钟，另计 2 分钟交接。地图与步行时长均为校园模拟数据。</p><div class="formerror" role="alert"></div><button class="primary">${icon('route',16)} 匹配顺路任务</button></form>`);
+ const from=places.includes(market.from)?market.from:d.location,to=places.includes(market.to)?market.to:(from==='知新楼'?'南门':'知新楼');
+ dialog('route','匹配顺路任务',`<form id="routeForm" class="stackform"><div id="routePreview">${routePreview(from,to)}</div>${mapCaption()}<div class="formpair"><label>我从哪里出发<select name="from">${options(places,from)}</select></label><label>要去哪里<select name="to">${options(places,to)}</select></label></div><p class="muted">按室外步道匹配同向任务，最多绕行 8 分钟，另计 2 分钟交接。</p><div class="formerror" role="alert"></div><button class="primary">${icon('route',16)} 匹配顺路任务</button></form>`);
 }
 async function showMessages(){const items=messages();d=await change(x=>{x.seen[x.role]=Date.now();});shell();dialog('messages','消息中心',`<p class="muted">${me().name}收到的订单动态</p>${items.map(e=>`<button data-a="task" data-id="${e.id}" class="record"><div><b>${user(e.by).name} · ${esc(e.text)}</b><p>${esc(e.title)} · ${when(e.at)}</p></div>${icon('chev',15)}</button>`).join('')||empty('还没有新的订单动态。')}`);}
 function detail(){
@@ -156,7 +160,7 @@ async function click(e){
  case 'guideRoute':showWelcome=false;document.querySelector('.welcome')?.remove();showRoute();break;
  case 'resetFilters':go('market');break;
  case 'duePreset':$('#publishForm').elements.deadline.value=formTime(Date.now()+Number(id)*60000);document.querySelectorAll('[data-a=duePreset]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b);});saveDraft();break;
- case 'example':$('#assistantForm textarea').value='明天下午三点前，从菜鸟驿站帮取一个小件快递，送到18号楼，悬赏5元，取件码123456。';$('#naturalRequest').focus();saveDraft();break;
+ case 'example':$('#assistantForm textarea').value='明天下午三点前，从北门帮取一个小件快递，送到知新楼，悬赏5元，取件码123456。';$('#naturalRequest').focus();saveDraft();break;
  case 'close':close();break;case 'roles':showRoles();break;case 'role':if(page()==='publish'){saveDraft();pCat='parcel';free=false;}d=await change(x=>{x.role=id;});close();orderStatus='all';orderTab='owner';render();toast('当前角色：'+me().name);break;
  case 'campus':showCampus();break;case 'route':showRoute();break;case 'messages':await showMessages();break;
  case 'category':go('market?category='+id);break;
@@ -199,7 +203,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('submit',submit);
 document.addEventListener('input',e=>{if(e.target.closest('.compose')){saveDraft();if(e.target.name==='deadline')document.querySelectorAll('[data-a=duePreset]').forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false');});}if(e.target.id==='search'){market.q=e.target.value;$('#results').innerHTML=marketList();}});
-document.addEventListener('change',e=>{if(e.target.closest('#routeForm')){const f=$('#routeForm');$('#routePreview').innerHTML=diagram(recommend([],f.elements.from.value,f.elements.to.value,d.role));}if(e.target.id==='mapTask'){selectedRouteTask=e.target.value;$('#results').innerHTML=marketList();$('#mapTask')?.focus();}if(e.target.id==='sort'){market.sort=e.target.value;$('#results').innerHTML=marketList();}if(e.target.id==='orderStatus'){orderStatus=e.target.value;render();}});
+document.addEventListener('change',e=>{if(e.target.closest('#routeForm')){const f=$('#routeForm');$('#routePreview').innerHTML=routePreview(f.elements.from.value,f.elements.to.value);}if(e.target.id==='mapTask'){selectedRouteTask=e.target.value;$('#results').innerHTML=marketList();$('#mapTask')?.focus();}if(e.target.id==='sort'){market.sort=e.target.value;$('#results').innerHTML=marketList();}if(e.target.id==='orderStatus'){orderStatus=e.target.value;render();}});
 $('#dialog').addEventListener('click',e=>{if(e.target===$('#dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}});
 $('#dialog').addEventListener('close',()=>{if(!$('#dialog').open){modal='';actionMode='';}});
 window.addEventListener('hashchange',onRoute);

@@ -1,37 +1,122 @@
-import {places} from './model.js';
+// Distances, comparison and drawing all use the same outdoor footway graph.
+import {survey} from './campus-survey.js';
 
-// Distances are illustrative walking minutes for the demo campus.
-const points=[[57,140],[227,62],[347,147],[207,152],[337,56],[359,216],[124,104],[49,45],[248,222],[146,215]];
-const labels=['菜鸟驿站','图书馆','18号楼','欣园餐厅','知新楼','6号楼','打印店','东门','体育馆','理综楼'];
-const lanes=[[0,6,3],[0,7,4],[0,9,5],[6,1,4],[6,3,3],[7,1,7],[1,4,4],[1,3,4],[3,2,5],[3,9,3],[3,8,4],[2,4,4],[2,5,3],[8,5,4],[8,9,4]];
-const N=places.length;
-const dist=Array.from({length:N},(_,i)=>Array.from({length:N},(_,j)=>i===j?0:Infinity));
-const next=Array.from({length:N},(_,i)=>Array.from({length:N},(_,j)=>i===j?i:-1));
-for(const [a,b,m] of lanes){dist[a][b]=dist[b][a]=m;next[a][b]=b;next[b][a]=a;}
-for(let k=0;k<N;k++)for(let i=0;i<N;i++)for(let j=0;j<N;j++){
- const through=dist[i][k]+dist[k][j];
- if(through<dist[i][j]){dist[i][j]=through;next[i][j]=next[i][k];}
-}
-function path(a,b){const out=[a];while(a!==b){a=next[a][b];out.push(a);}return out;}
-export function recommend(tasks,from,to,role,now=Date.now()){
- const a=places.indexOf(from),b=places.indexOf(to);
- if(a<0||b<0||a===b)return null;
- const direct=dist[a][b],matches=[];
- for(const task of tasks){
-  if(task.state!=='open'||task.owner===role)continue;
-  const p=places.indexOf(task.from),q=places.indexOf(task.to);
-  if(p<0||q<0||dist[a][p]>dist[a][q]||dist[p][b]<dist[q][b])continue;
-  const pickupToDrop=dist[a][p]+dist[p][q]+2,total=pickupToDrop+dist[q][b];
-  const detour=total-2-direct,fit=Math.round(100*direct/(direct+detour));
-  if(detour>8||fit<60||task.deadline<now+pickupToDrop*60000)continue;
-  matches.push({task,fit,extra:detour+2,total,via:[...path(a,p),...path(p,q).slice(1),...path(q,b).slice(1)]});
- }
- matches.sort((a,b)=>b.fit-a.fit||b.task.fee-a.task.fee||a.task.deadline-b.task.deadline);
- return {direct,base:path(a,b),matches};
-}
-export function diagram(plan,match){
- const line=(nodes,color,width,dash='')=>`<polyline points="${nodes.map(i=>points[i].join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${dash}"/>`;
- const base=plan?.base||[],start=base[0],end=base.at(-1);
- return `<svg viewBox="0 0 418 246" class="campusdiagram" role="img" aria-label="校园步行路网示意，绿色为原路线，金色虚线为接单路线"><rect width="418" height="246" rx="13" fill="#eff5e9"/><g fill="#dfead8"><rect x="77" y="15" width="79" height="45" rx="9"/><rect x="250" y="101" width="56" height="29" rx="7"/><rect x="36" y="193" width="55" height="34" rx="10"/><rect x="322" y="7" width="75" height="19" rx="5"/></g>${lanes.map(([i,j])=>line([i,j],'#fffdf7',10)).join('')}${base.length?line(base,'#087f70',7):''}${match?line(match.via,'#d98b18',3,'5 5'):''}${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i===start||i===end?7:4}" fill="${i===start?'#087f70':i===end?'#ba7824':'#7f9b85'}" stroke="white" stroke-width="2"/><text x="${x}" y="${y-11}" text-anchor="middle" fill="#304a3b" style="paint-order:stroke;stroke:#eff5e9;stroke-width:4;font:600 13px sans-serif">${i===start?'起 · ':i===end?'终 · ':''}${labels[i]}</text>`).join('')}</svg>`;
+const WALK_METRES_PER_MINUTE = 75;
+const HANDOFF_MINUTES = 2;
+const byName = new Map(survey.places.map(place => [place.name, place]));
+const graph = new Map(Object.keys(survey.nodes).map(id => [id, new Map()]));
+for (const road of survey.roads) {
+  for (let i = 1; i < road.length; i++) {
+    const a = road[i - 1], b = road[i];
+    const [ax, ay] = survey.nodes[a], [bx, by] = survey.nodes[b];
+    const metres = Math.hypot(ax - bx, ay - by) * survey.metersPerUnit;
+    graph.get(a).set(b, metres);
+    graph.get(b).set(a, metres);
+  }
 }
 
+function walkingTree(start) {
+  const distances = new Map([[start, 0]]), previous = new Map();
+  const pending = new Set(graph.keys());
+  while (pending.size) {
+    let closest, best = Infinity;
+    for (const id of pending) {
+      const distance = distances.get(id) ?? Infinity;
+      if (distance < best) { closest = id; best = distance; }
+    }
+    if (closest === undefined) break;
+    pending.delete(closest);
+    for (const [next, metres] of graph.get(closest)) {
+      const distance = best + metres;
+      if (distance >= (distances.get(next) ?? Infinity)) continue;
+      distances.set(next, distance);
+      previous.set(next, closest);
+    }
+  }
+  return {distances, previous};
+}
+
+const trees = new Map(survey.places.map(({node}) => [node, walkingTree(node)]));
+function distance(a, b) { return trees.get(a).distances.get(b) ?? Infinity; }
+function path(a, b) {
+  const via = [b], {previous} = trees.get(a);
+  while (via[0] !== a) via.unshift(previous.get(via[0]));
+  return via;
+}
+
+export function recommend(tasks, from, to, role, now = Date.now()) {
+  const a = byName.get(from)?.node, b = byName.get(to)?.node;
+  if (!a || !b || a === b) return null;
+  const metres = distance(a, b);
+  if (!Number.isFinite(metres)) return null;
+  const matches = [];
+  for (const task of tasks) {
+    if (task.state !== 'open' || task.owner === role) continue;
+    const p = byName.get(task.from)?.node, q = byName.get(task.to)?.node;
+    if (!p || !q || p === q) continue;
+    if (distance(a, p) > distance(a, q) || distance(p, b) < distance(q, b)) continue;
+    const throughDrop = distance(a, p) + distance(p, q);
+    const routeMetres = throughDrop + distance(q, b);
+    const additional = Math.max(0, routeMetres - metres);
+    const fit = Math.round(100 * metres / routeMetres);
+    if (additional > 8 * WALK_METRES_PER_MINUTE || fit < 60) continue;
+    if (task.deadline < now + (throughDrop / WALK_METRES_PER_MINUTE + HANDOFF_MINUTES) * 60000) continue;
+    matches.push({
+      task, fit, extra: Math.ceil(additional / WALK_METRES_PER_MINUTE - 1e-8) + HANDOFF_MINUTES,
+      total: Math.ceil(routeMetres / WALK_METRES_PER_MINUTE) + HANDOFF_MINUTES,
+      via: [...path(a, p), ...path(p, q).slice(1), ...path(q, b).slice(1)]
+    });
+  }
+  matches.sort((x,y) => y.fit-x.fit || y.task.fee-x.task.fee || x.task.deadline-y.task.deadline);
+  return {from, to, metres, direct:Math.ceil(metres / WALK_METRES_PER_MINUTE), base:path(a,b), matches};
+}
+
+export function formatDistance(metres) {
+  return metres >= 1000 ? (metres / 1000).toFixed(1) + ' 公里' : Math.max(10, Math.round(metres / 10) * 10) + ' 米';
+}
+
+const source = survey.sources[0].url;
+export function mapCaption() {
+  return `<p class="mapsource">山东大学中心校区 · 济南市历城区山大南路27号<br><a href="${source}" target="_blank" rel="noopener">校方平面图 ↗</a> · <a href="${survey.sources[1].url}" target="_blank" rel="noopener">2025 会场图 ↗</a><br>按室外步道估算，通行以现场为准</p>`;
+}
+
+export function diagram(plan, match, compact = false) {
+  const width = 450, scale = width / survey.width, height = survey.height * scale;
+  const coord = ([x,y]) => [x * scale,y * scale];
+  // Frame the whole journey, including the pickup and delivery detour.
+  const focus = (match ? [...plan.base,...match.via] : plan?.base || []).map(id=>coord(survey.nodes[id]));
+  const xs = focus.map(p=>p[0]), ys = focus.map(p=>p[1]);
+  const left = focus.length ? Math.max(0,Math.min(...xs)-90) : 0;
+  const right = focus.length ? Math.min(width,Math.max(...xs)+90) : width;
+  const top = focus.length ? Math.max(0,Math.min(...ys)-50) : 0;
+  const bottom = focus.length ? Math.min(height,Math.max(...ys)+50) : height;
+  const line = (ids, color, weight, dash = '') => `<polyline points="${ids.map(id=>coord(survey.nodes[id]).join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="${weight}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${dash}"/>`;
+  const colors = {field:'#b9d6ac',sport:'#c2dcb6',track:'#dfc2a9',building:'#d6ddd3',water:'#b4d9da',green:'#d4e5c9',campus:'#e9efdf'};
+  const areas = survey.areas.map(({kind,points})=>`<polygon points="${points.map(p=>coord(p).join(',')).join(' ')}" fill="${colors[kind] || '#d9e4d0'}"/>`).join('');
+  const active = new Map();
+  for (const [name, role] of [[plan?.from,'起'],[plan?.to,'终'],[match?.task.from,'取'],[match?.task.to,'送']]) {
+    if (name) active.set(name, [active.get(name),role].filter(Boolean).join('/'));
+  }
+  const boxes = [[left,top,left+40,top+24],[left,bottom-20,left+85,bottom]], labels = [];
+  const selected = [...survey.places].sort((a,b)=>Number(active.has(b.name))-Number(active.has(a.name)));
+  const clamp = (v,min,max)=>Math.max(min,Math.min(max,v));
+  const dots = selected.map(p=>{
+    const [x,y] = coord(survey.nodes[p.node]), role = active.get(p.name);
+    if(x<left+3||x>right-3||y<top+3||y>bottom-3)return '';
+    const tag = role ? role+'·'+(p.label||p.name) : p.label||p.name;
+    const size = role ? 14 : 12, w = tag.length*size+7;
+    const preferredX = p.anchor==='start' ? w/2 : p.anchor==='end' ? -w/2 : 0;
+    const placements = [[preferredX+(p.dx||0)*scale,(p.dy||-12)*scale],[0,-15],[0,22],[w/2+8,4],[-w/2-8,4],[0,-33],[0,40]];
+    for (const [dx,dy] of placements) {
+      const cx=clamp(x+dx,left+w/2+3,right-w/2-3), cy=clamp(y+dy,top+size+2,bottom-4);
+      const box=[cx-w/2,cy-size,cx+w/2,cy+4];
+      if (boxes.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1])) continue;
+      boxes.push(box);
+      labels.push(`<text x="${cx}" y="${cy}" text-anchor="middle" font-size="${size}" font-weight="${role?750:550}" fill="${role?'#0c5147':'#3e554a'}" stroke="#f3f7ed" stroke-width="4" paint-order="stroke">${tag}</text>`);
+      break;
+    }
+    return `<circle cx="${x}" cy="${y}" r="${role?5.8:3}" fill="${role?'#086b5f':'#8b9e8a'}" stroke="#fff" stroke-width="1.8"><title>${p.name}</title></circle>`;
+  }).join('');
+  const bar=100/survey.metersPerUnit*scale;
+  return `<svg class="campusdiagram${compact?' compactmap':''}" viewBox="${left} ${top} ${right-left} ${bottom-top}" role="img" aria-label="山东大学中心校区室外步行图，北向上${plan?'，'+plan.from+'至'+plan.to:''}"><rect width="${width}" height="${height}" rx="12" fill="#edf2e6"/>${areas}${survey.roads.map(r=>line(r,'#fffdf7',4.7)).join('')}${plan?line(plan.base,'#087f70',6):''}${match?line(match.via,'#ab5c0b',3,'5 4'):''}${dots}${labels.join('')}<g transform="translate(${left+12} ${top+8})" fill="#305e50"><path d="M0 14 4 0 8 14 4 11Z"/><text x="12" y="13" font-size="12">北</text></g><g transform="translate(${left+8} ${bottom-6})" fill="#375749"><path d="M0 -4v4h${bar}v-4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="${bar+4}" y="1" font-size="10">100 m</text></g></svg>`;
+}

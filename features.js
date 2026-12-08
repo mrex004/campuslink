@@ -1,11 +1,11 @@
-import {places,FREE_POINTS} from './model.js';
+import {FREE_POINTS} from './model.js';
 import {icon} from './art.js';
-import {diagram} from './campus.js';
+import {diagram,mapCaption,formatDistance} from './campus.js';
 export const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function routeResults(plan,matches,selectedId){
  if(!plan)return '';
  const chosen=matches.find(m=>m.task.id===selectedId)||matches[0];
- return `<section class="panel routeplanner"><div>${diagram(plan,chosen)}<div class="mapkey"><span>原步行路线</span><span>接单后路线</span></div></div><div class="routeguide"><span class="verified">${icon('route',15)} 校园步行示意</span><h2>${places[plan.base[0]]} 至 ${places[plan.base.at(-1)]}</h2><p>直接步行约 ${plan.direct} 分钟。按先取后送计算，额外耗时含 2 分钟交接。</p>${chosen?`<label>对比接单路线<select id="mapTask">${matches.map(m=>`<option value="${safe(m.task.id)}" ${m===chosen?'selected':''}>${safe(m.task.title)}</option>`).join('')}</select></label><div class="matchmetrics"><b>${chosen.fit}% 顺路</b><b>多走约 ${chosen.extra} 分钟</b><b>${chosen.task.fee?'¥'+chosen.task.fee/100:FREE_POINTS+' 互助积分'}</b></div><button class="textbtn" data-a="task" data-id="${safe(chosen.task.id)}">查看此任务</button>`:'<p>当前路线上暂无可在截止时间前送达的匹配任务。</p>'}</div></section>`;
+ return `<section class="panel routeplanner"><div>${diagram(plan,chosen)}<div class="mapkey"><span>原步行路线</span>${chosen?'<span>接单后路线</span>':''}</div>${mapCaption()}</div><div class="routeguide"><span class="verified">${icon('route',15)} 校园步行示意</span><h2>${safe(plan.from)} 至 ${safe(plan.to)}</h2><p>直接步行约 ${formatDistance(plan.metres)} · ${plan.direct} 分钟。按先取后送计算，额外耗时含 2 分钟交接。</p>${chosen?`<label>对比接单路线<select id="mapTask">${matches.map(m=>`<option value="${safe(m.task.id)}" ${m===chosen?'selected':''}>${safe(m.task.title)}</option>`).join('')}</select></label><div class="matchmetrics"><b>${chosen.fit}% 顺路</b><b>额外约 ${chosen.extra} 分钟</b><b>${chosen.task.fee?'¥'+chosen.task.fee/100:FREE_POINTS+' 互助积分'}</b></div><p>先到${safe(chosen.task.from)}取件，再到${safe(chosen.task.to)}交付。</p><button class="textbtn" data-a="task" data-id="${safe(chosen.task.id)}">查看此任务</button>`:'<p>当前路线上暂无可在截止时间前送达的匹配任务。</p>'}</div></section>`;
 }
 export function plannerBadge(m){return m?`<span class="matchbadge">${icon('route',14)} ${m.fit}% 顺路 · 额外 ${m.extra} 分钟</span>`:'';}
 
